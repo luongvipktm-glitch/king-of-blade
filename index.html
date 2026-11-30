@@ -3102,41 +3102,100 @@ setInterval(function(){try{outlineScan()}catch(e){console.warn("[gfx outline]",e
 if(window.__kosPurgeOldHub)return;
 function K(n){try{return window.__kosGet?window.__kosGet(n):undefined}catch(e){return undefined}}
 function isOld(o,hg){
+  if(!o||o===hg)return false;
   var u=o.userData||{};
   if(u.hubStairMesh)return true;
-  if(o.parent===hg){
-    if(o.name==="hubCosmicGrove"||o.name==="hubExtraProps")return true;
-    var g=o.geometry;
-    if(g&&g.type==="CylinderGeometry"&&g.parameters&&g.parameters.radiusTop>=40)return true;
+  if(u._kosOldHub)return true;
+  var nm=o.name||"";
+  if(nm==="hubCosmicGrove"||nm==="hubExtraProps"||nm==="hubPastelExpansion"||nm==="hubCandyGround"||nm==="hubRainbowGround")return true;
+  // large island / candy platforms that belong to the old pastel hub
+  var g=o.geometry;
+  if(g){
+    if(g.type==="CylinderGeometry"&&g.parameters){
+      var rt=g.parameters.radiusTop||0, rb=g.parameters.radiusBottom||0;
+      if(rt>=28||rb>=28)return true; // main island + candy ground
+      if(rt>=12&&rt<=16&&(g.parameters.height||0)<1)return true; // plaza rainbow disk
+    }
+    if(g.type==="RingGeometry"&&g.parameters&&(g.parameters.outerRadius||0)>=30)return true; // pink band
   }
+  // rainbow stair posts / bars often have small cylinder + sphere pairs under parent that already marked
+  if(o.parent&&o.parent.userData&&o.parent.userData.hubStairMesh)return true;
   return false;
 }
 function dispose(o){
-  try{o.traverse(function(c){if(c.geometry&&c.geometry.dispose)c.geometry.dispose()})}catch(e){}
+  try{o.traverse(function(c){
+    if(c.geometry&&c.geometry.dispose)c.geometry.dispose();
+    if(c.material){
+      if(Array.isArray(c.material))c.material.forEach(function(m){if(m&&m.dispose)m.dispose()});
+      else if(c.material.dispose)c.material.dispose();
+    }
+  })}catch(e){}
 }
 function purge(){
   var hg=K("hubWorldGroup");if(!hg||!hg.traverse)return 0;
   var kill=[];
   hg.traverse(function(o){if(o!==hg&&isOld(o,hg))kill.push(o)});
+  // also kill direct pastel children that may not match geometry checks
+  if(hg.children){
+    for(var i=0;i<hg.children.length;i++){
+      var ch=hg.children[i];
+      if(!ch||kill.indexOf(ch)>=0)continue;
+      var nm=ch.name||"";
+      if(nm.indexOf("pastel")>=0||nm.indexOf("candy")>=0||nm.indexOf("rainbow")>=0)kill.push(ch);
+    }
+  }
   var n=0;
+  // remove deepest first-ish by sorting by depth
+  kill.sort(function(a,b){
+    var da=0,db=0,p=a;while(p&&p!==hg){da++;p=p.parent}
+    p=b;while(p&&p!==hg){db++;p=p.parent}
+    return db-da;
+  });
   for(var i=0;i<kill.length;i++){
     var o=kill[i];
-    if(!o.parent)continue;
+    if(!o||!o.parent)continue;
     var p=o.parent;while(p&&p!==hg){if(kill.indexOf(p)>=0){p=null;break}p=p.parent}
     if(p===null)continue;
-    o.parent.remove(o);dispose(o);n++;
+    try{o.parent.remove(o);dispose(o);n++}catch(e){}
   }
   try{window._hubStairPlatforms=[]}catch(e){}
   try{
     var obs=K("collisionObstacles");
-    if(obs&&obs.length)for(var k=obs.length-1;k>=0;k--){var c=obs[k];if(c&&c.hub&&c.r>0&&c.r<.3&&!c.tplDeco)obs.splice(k,1)}
+    if(obs&&obs.length)for(var k=obs.length-1;k>=0;k--){var c=obs[k];if(c&&c.hub&&c.r>0&&c.r<.35&&!c.tplDeco)obs.splice(k,1)}
   }catch(e){}
-  if(n)console.log("[hub] đã xóa model hub cũ:",n,"mục (cầu thang mây, đảo cũ, vườn cũ)");
+  if(n)console.log("[hub] đã xóa model hub cũ:",n,"mục (cầu thang mây, đảo pastel, vườn cũ, rainbow ground)");
   return n;
 }
+// Prevent the main game from rebuilding the old pastel / rainbow hub
+function killBuilders(){
+  try{
+    if(typeof window.buildHubPastelExpansion==="function"&&!window.buildHubPastelExpansion.__kosKilled){
+      window.buildHubPastelExpansion=function(){console.log("[hub] buildHubPastelExpansion blocked (old model)");};
+      window.buildHubPastelExpansion.__kosKilled=1;
+    }
+  }catch(e){}
+  try{
+    if(typeof window.addHubCloudStairs==="function"&&!window.addHubCloudStairs.__kosKilled){
+      window.addHubCloudStairs=function(){};
+      window.addHubCloudStairs.__kosKilled=1;
+    }
+  }catch(e){}
+  try{
+    if(typeof window.rebuildHubCloudStairs==="function"&&!window.rebuildHubCloudStairs.__kosKilled){
+      window.rebuildHubCloudStairs=function(){};
+      window.rebuildHubCloudStairs.__kosKilled=1;
+    }
+  }catch(e){}
+  try{
+    if(window.__kosSet){
+      window.__kosSet("rebuildHubCloudStairs",function(){});
+      window.__kosSet("addHubCloudStairs",function(){});
+    }
+  }catch(e){}
+}
 window.__kosPurgeOldHub=purge;
-setInterval(function(){try{purge()}catch(e){}},400);
-try{purge()}catch(e){}
+setInterval(function(){try{purge();killBuilders()}catch(e){}},350);
+try{purge();killBuilders()}catch(e){}
 })();
 </script>
 <script id="kos-boot">(function(){
