@@ -6307,10 +6307,69 @@ var p=motes.geometry.attributes.position,sd=motes.userData._seed,px=pg.position.
 for(var i=0;i<p.count;i++){var x=p.getX(i),y=p.getY(i)+.012+Math.sin(t*.7+sd[i])*.004,z=p.getZ(i);x+=Math.sin(t*.4+sd[i])*.006;
 if(x-px>30)x-=60;if(x-px<-30)x+=60;if(z-pz>30)z-=60;if(z-pz<-30)z+=60;if(y-py>18)y=py-.5;if(y-py<-1)y=py+17;p.setXYZ(i,x,y,z)}
 p.needsUpdate=true;motes.material.opacity=.42+Math.sin(t*.8)*.1}
+
+/* ================= HUB: vong ma thuat, khong gian ngoai, dao bay ================= */
+var HB=null,hbFail=0;
+function circTex(kind){return cv(1024,function(x,w,r){x.clearRect(0,0,w,w);var c=w/2,cols=[["#c8860a","#0aa0d0"],["#8a1cc8","#d020a0"],["#0a90c8","#6a2ad0"]][kind];x.lineCap="round";x.shadowBlur=14;x.shadowColor=cols[1];
+function ring(rad,lw,col,dash){x.strokeStyle=col;x.lineWidth=lw;x.setLineDash(dash||[]);x.beginPath();x.arc(c,c,rad,0,TAU);x.stroke()}
+ring(c*.97,5,cols[0]);ring(c*.92,2,cols[1]);ring(c*.74,4,cols[0]);ring(c*.7,2,cols[1],[6,10]);ring(c*.5,3,cols[0]);ring(c*.28,2,cols[1]);
+var n=kind===1?5:(kind===0?6:8);x.setLineDash([]);x.strokeStyle=cols[1];x.lineWidth=3;
+var pts=[];for(var i=0;i<n;i++){var a=i/n*TAU-PI/2;pts.push([c+Math.cos(a)*c*.72,c+Math.sin(a)*c*.72])}
+if(kind===1){for(var i=0;i<n;i++){var p=pts[i],q=pts[(i+2)%n];x.beginPath();x.moveTo(p[0],p[1]);x.lineTo(q[0],q[1]);x.stroke()}}
+else{for(var k=0;k<2;k++){x.beginPath();for(var i=0;i<n;i+=(k?1:1)){var a=i/n*TAU+(k?PI/n:0)-PI/2,px=c+Math.cos(a)*c*(k?.5:.72),py=c+Math.sin(a)*c*(k?.5:.72);if(i===0)x.moveTo(px,py);else x.lineTo(px,py)}x.closePath();x.stroke()}}
+x.fillStyle=cols[0];x.font="bold 44px serif";x.textAlign="center";x.textBaseline="middle";var gl="ᚠᚢᚦᚨᚱᚲᚷᚹᚺᚾᛁᛃᛇᛈᛉᛊᛏᛒᛖᛗᛚᛜᛞᛟ";for(var i=0;i<36;i++){var a=i/36*TAU;x.save();x.translate(c+Math.cos(a)*c*.82,c+Math.sin(a)*c*.82);x.rotate(a+PI/2);x.fillText(gl[i%gl.length],0,0);x.restore()}
+for(var i=0;i<72;i++){var a=i/72*TAU,l=i%6?10:24;x.lineWidth=i%6?2:4;x.strokeStyle=cols[0];x.beginPath();x.moveTo(c+Math.cos(a)*c*.955,c+Math.sin(a)*c*.955);x.lineTo(c+Math.cos(a)*(c*.955-l),c+Math.sin(a)*(c*.955-l));x.stroke()}
+x.fillStyle=cols[1];for(var i=0;i<n;i++){x.beginPath();x.arc(pts[i][0],pts[i][1],9,0,TAU);x.fill()}},200+kind)}
+function orbTex(c0){var c=document.createElement("canvas");c.width=c.height=128;var x=c.getContext("2d"),g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,"rgba(255,255,255,1)");g.addColorStop(.25,c0);g.addColorStop(1,"rgba(0,0,0,0)");x.fillStyle=g;x.fillRect(0,0,128,128);var t=new T.CanvasTexture(c);return t}
+function planetTex(a,b,seed){return cv(512,function(x,w,r){var g=x.createLinearGradient(0,0,0,w);g.addColorStop(0,a);g.addColorStop(1,b);x.fillStyle=g;x.fillRect(0,0,w,w);for(var i=0;i<40;i++){x.globalAlpha=.08+r()*.18;x.fillStyle=r()<.5?"#fff":"#000";x.fillRect(0,r()*w,w,6+r()*30)}x.globalAlpha=1},seed)}
+function buildHub(floorY){
+var H=new T.Group;H.name="kosHubDeco";var A=T.AdditiveBlending;
+function bas(o){o.transparent=true;o.depthWrite=false;o.fog=false;return fx(new T.MeshBasicMaterial(o))}
+var hg=get("hubWorldGroup"),R=40;try{var bx=new T.Box3().setFromObject(hg),sz=new T.Vector3;bx.getSize(sz);R=Math.max(24,Math.min(90,Math.max(sz.x,sz.z)/2))}catch(e){}
+var ud={R:R,fy:floorY,circles:[],beams:[],isl:[],runes:null,dome:null,planets:[],stars:[],ring:[]};
+/* vong ma thuat tren san */
+function circle(x,z,rad,kind,spd,y){var m=new T.Mesh(new T.PlaneGeometry(rad*2,rad*2),bas({map:circTex(kind),blending:T.NormalBlending,opacity:.95,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}));m.rotation.x=-PI/2;m.position.set(x,floorY+y,z);m.renderOrder=2;H.add(m);ud.circles.push({m:m,s:spd});return m}
+circle(0,0,Math.min(14,R*.34),0,.12,.05);circle(0,0,Math.min(9.5,R*.23),1,-.2,.07);circle(0,0,Math.min(5.5,R*.14),2,.35,.09);
+var n=6,rr=R*.62;for(var i=0;i<n;i++){var a=i/n*TAU+.2,x=Math.cos(a)*rr,z=Math.sin(a)*rr;circle(x,z,3.4,i%3,(i%2?-1:1)*.3,.05);
+var col=[0x7af0ff,0xffd878,0xe070ff][i%3];var bm=new T.Mesh(new T.CylinderGeometry(.7,1.5,26,20,1,true),bas({color:col,blending:A,opacity:.16,side:T.DoubleSide}));bm.position.set(x,floorY+13,z);bm.renderOrder=3;H.add(bm);ud.beams.push(bm);
+var orb=new T.Sprite(bas({map:orbTex("rgba(160,240,255,.8)"),blending:A,opacity:.9,color:col}));orb.scale.set(5,5,1);orb.position.set(x,floorY+2.2,z);H.add(orb);ud.beams.push(orb)}
+/* hat rune bay len */
+var N=360,pos=new Float32Array(N*3),sd=new Float32Array(N);for(var i=0;i<N;i++){var a=Math.random()*TAU,rd=Math.sqrt(Math.random())*R*.7;pos[i*3]=Math.cos(a)*rd;pos[i*3+1]=Math.random()*16;pos[i*3+2]=Math.sin(a)*rd;sd[i]=.4+Math.random()*1.2}
+var rg=new T.BufferGeometry;rg.setAttribute("position",new T.BufferAttribute(pos,3));var rp=new T.Points(rg,fx(new T.PointsMaterial({size:.5,map:orbTex("rgba(255,220,140,.9)"),transparent:true,depthWrite:false,blending:A,color:0xffe9a8,fog:false})));rp.position.y=floorY;rp.frustumCulled=false;H.add(rp);ud.runes={p:rp,sd:sd};
+/* vong sang bay quanh hub */
+for(var k=0;k<3;k++){var rm=new T.Mesh(new T.TorusGeometry(R*(.92+k*.1),.12+k*.06,8,160),bas({color:[0x7af0ff,0xffd878,0xe070ff][k],blending:A,opacity:.55}));rm.rotation.x=-PI/2+(k-1)*.05;rm.position.y=floorY+.4+k*.3;rm.renderOrder=2;H.add(rm);ud.ring.push({m:rm,k:k})}
+/* sao, hanh tinh, tinh van */
+var SN=2600,sp=new Float32Array(SN*3),sc=new Float32Array(SN*3);for(var i=0;i<SN;i++){var u=Math.random()*2-1,a=Math.random()*TAU,q=Math.sqrt(1-u*u),rd=850;sp[i*3]=q*Math.cos(a)*rd;sp[i*3+1]=u*rd;sp[i*3+2]=q*Math.sin(a)*rd;var cc=new T.Color().setHSL(Math.random()<.5?.58:(Math.random()<.5?.85:.12),.7,.75+Math.random()*.25);sc[i*3]=cc.r;sc[i*3+1]=cc.g;sc[i*3+2]=cc.b}
+var sg=new T.BufferGeometry;sg.setAttribute("position",new T.BufferAttribute(sp,3));sg.setAttribute("color",new T.BufferAttribute(sc,3));var stars=new T.Points(sg,fx(new T.PointsMaterial({size:2.4,vertexColors:true,sizeAttenuation:false,transparent:true,depthWrite:false,fog:false,opacity:.9})));stars.frustumCulled=false;stars.renderOrder=-5;H.add(stars);ud.dome=stars;
+[[0x9a60ff,-500,260,-520,380],[0x40c0ff,560,200,-380,340],[0xff60c0,120,320,620,360],[0x60ffd0,-620,150,300,300],[0xffb060,300,380,-700,300]].forEach(function(q){var s=new T.Sprite(bas({map:orbTex("rgba(255,255,255,.5)"),blending:A,opacity:.42,color:q[0]}));s.scale.set(q[4]*2,q[4]*1.4,1);s.position.set(q[1],q[2],q[3]);s.renderOrder=-4;H.add(s);ud.planets.push(s)});
+[[0xffffff,"#cfe0ff","#4a5a9a",-380,170,-560,48,true],[0xffffff,"#ffd9a8","#a0502a",620,240,-180,34,false],[0xffffff,"#b8ffe8","#2a8a8a",-520,110,360,26,false]].forEach(function(q,i){var g=new T.Group;g.position.set(q[3],q[4],q[5]);var m=new T.Mesh(new T.SphereGeometry(q[6],32,24),bas({map:planetTex(q[1],q[2],i+3)}));g.add(m);var at=new T.Mesh(new T.SphereGeometry(q[6]*1.08,24,16),bas({color:new T.Color(q[1]),blending:A,opacity:.18,side:T.BackSide}));g.add(at);if(q[7]){var rg=new T.Mesh(new T.RingGeometry(q[6]*1.35,q[6]*2.1,64),bas({color:0xe8d8ff,blending:A,opacity:.45,side:T.DoubleSide}));rg.rotation.x=1.2;g.add(rg)}g.renderOrder=-3;H.add(g);ud.planets.push(g)});
+/* dao bay ben ngoai */
+var rock=std(0x1c1830,{roughness:.8,metalness:.1,emissive:0x0a0618,emissiveIntensity:1}),grass=std(0x2a6a60,{roughness:.7,emissive:0x0a3a34,emissiveIntensity:.8});
+for(var i=0;i<12;i++){var a=i/12*TAU+Math.random()*.3,rd=R+35+Math.random()*80,sc2=2.5+Math.random()*7,g=new T.Group;g.position.set(Math.cos(a)*rd,floorY-8+Math.random()*34,Math.sin(a)*rd);
+var top=new T.Mesh(new T.CylinderGeometry(sc2,sc2*.95,sc2*.28,14),grass);g.add(top);var bot=new T.Mesh(new T.ConeGeometry(sc2*.95,sc2*1.7,10),rock);bot.rotation.x=PI;bot.position.y=-sc2*.98;g.add(bot);
+var col=[0x7af0ff,0xffd878,0xe070ff,0x80ffb0][i%4],cr=new T.Mesh(new T.OctahedronGeometry(sc2*.28,0),bas({color:col,blending:A,opacity:.95}));cr.scale.y=1.8;cr.position.y=sc2*.65;g.add(cr);var gl=new T.Sprite(bas({map:orbTex("rgba(255,255,255,.6)"),blending:A,opacity:.7,color:col}));gl.scale.set(sc2*3,sc2*3,1);gl.position.y=sc2*.65;g.add(gl);
+if(sc2>5){var tm=new T.Mesh(new T.TorusGeometry(sc2*1.25,.08,6,60),bas({color:col,blending:A,opacity:.5}));tm.rotation.x=PI/2;tm.position.y=sc2*.35;g.add(tm)}
+g.userData={y0:g.position.y,ph:Math.random()*6,cr:cr,sp:.3+Math.random()*.4};H.add(g);ud.isl.push(g)}
+/* sao bang */
+ud.sh=[];for(var i=0;i<3;i++){var l=new T.Mesh(new T.PlaneGeometry(60,.7),bas({map:orbTex("rgba(255,255,255,.9)"),blending:A,opacity:0}));l.userData={t:Math.random()*8,x:0,y:0,z:0};l.renderOrder=-2;H.add(l);ud.sh.push(l)}
+H.userData=ud;return H}
+function hubDeco(t){var sc=get("scene"),pg=get("playerGroup");if(!sc||!pg)return;
+var on=get("gameStage")===0,hg=get("hubWorldGroup");on=on&&!!hg&&hg.visible!==false;
+if(!on){if(HB)HB.visible=false;return}
+if(!HB){if(hbFail>3||!window.__kosEntryOK||Math.abs(pg.position.x)>6||Math.abs(pg.position.z)>6)return;try{HB=buildHub(pg.position.y);sc.add(HB)}catch(e){hbFail++;console.error("[hub-deco]",e);HB=null;return}}
+HB.visible=true;if(HB.parent!==sc)sc.add(HB);var u=HB.userData,px=pg.position.x,pz=pg.position.z,py=pg.position.y;
+u.dome.position.set(px,py,pz);for(var i=0;i<u.planets.length;i++){var q=u.planets[i];if(q.userData._b===undefined)q.userData._b=q.position.clone();q.position.set(q.userData._b.x+px*.96,q.userData._b.y+py,q.userData._b.z+pz*.96);if(q.isGroup)q.rotation.y=t*.02}
+for(var i=0;i<u.circles.length;i++){var c=u.circles[i];c.m.rotation.z+=c.s*.006;c.m.material.opacity=.7+Math.sin(t*1.5+i)*.18}
+for(var i=0;i<u.beams.length;i++){var b=u.beams[i];if(b.isSprite)b.material.opacity=.7+Math.sin(t*3+i)*.25;else b.material.opacity=.12+Math.sin(t*1.7+i)*.06}
+for(var i=0;i<u.ring.length;i++){var r=u.ring[i];r.m.material.opacity=.4+Math.sin(t*1.2+r.k*2)*.18;r.m.position.y=u.fy+.5+r.k*.35+Math.sin(t*.9+r.k)*.12}
+var rp=u.runes.p.geometry.attributes.position,sd=u.runes.sd;for(var i=0;i<rp.count;i++){var y=rp.getY(i)+.02*sd[i]*60*.016;if(y>17)y=0;rp.setY(i,y);rp.setX(i,rp.getX(i)+Math.sin(t*.8+i)*.004)}rp.needsUpdate=true;
+for(var i=0;i<u.isl.length;i++){var g=u.isl[i],d=g.userData;g.position.y=d.y0+Math.sin(t*d.sp+d.ph)*1.3;g.rotation.y=t*.05*(i%2?1:-1);d.cr.rotation.y=t*1.1}
+for(var i=0;i<u.sh.length;i++){var l=u.sh[i],d=l.userData;d.t-=.016;if(d.t<=0){d.t=5+Math.random()*9;d.life=1;d.x=px+(Math.random()-.5)*600;d.y=py+160+Math.random()*180;d.z=pz-300-Math.random()*200;d.vx=-(180+Math.random()*120)}
+if(d.life>0){d.life-=.02;d.x+=d.vx*.016;d.y-=60*.016;l.position.set(d.x,d.y,d.z);l.lookAt(sc.position.x+px,py+40,pz+500);l.rotation.z=Math.atan2(-60,d.vx);l.material.opacity=Math.max(0,d.life)*.9}else l.material.opacity=0}}
 function loop(){requestAnimationFrame(loop);
 try{var t=performance.now()/1000,a=get("redMonster"),b=get("universeBossMonster");
 if(!wrapped)wrapRender();veils();
-if(a)tickRed(a,t);tickBosses(t);polish(t);if(b&&b.visible)tickUni(b,t)}catch(e){if(!loop.err){loop.err=1;console.error("[red-universe]",e)}}}
+if(a)tickRed(a,t);tickBosses(t);polish(t);hubDeco(t);if(b&&b.visible)tickUni(b,t)}catch(e){if(!loop.err){loop.err=1;console.error("[red-universe]",e)}}}
 window.__kosRedUni={buildTitan:buildTitan,TITAN:TITAN,buildError:buildError,buildGlitch:buildGlitch,buildElectron:buildElectron,buildDemonKing:buildDemonKing,buildRed:buildRed,buildUni:buildUni,animFire:animFire};
 requestAnimationFrame(loop)})();
 </script>
